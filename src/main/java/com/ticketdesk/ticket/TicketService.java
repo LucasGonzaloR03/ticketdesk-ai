@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.ticketdesk.common.ApiException;
 import com.ticketdesk.common.CurrentUser;
+import com.ticketdesk.embedding.EmbeddingService;
 import com.ticketdesk.event.TicketEventService;
 import com.ticketdesk.ticket.dto.AssignRequest;
 import com.ticketdesk.ticket.dto.CreateTicketRequest;
@@ -27,13 +28,15 @@ public class TicketService {
     private final UserRepository users;
     private final TicketEventService eventos;
     private final CurrentUser currentUser;
+    private final EmbeddingService embeddings;
 
     public TicketService(TicketRepository tickets, UserRepository users,
-            TicketEventService eventos, CurrentUser currentUser) {
+            TicketEventService eventos, CurrentUser currentUser, EmbeddingService embeddings) {
         this.tickets = tickets;
         this.users = users;
         this.eventos = eventos;
         this.currentUser = currentUser;
+        this.embeddings = embeddings;
     }
 
     public TicketResponse create(User actor, CreateTicketRequest request) {
@@ -46,6 +49,7 @@ public class TicketService {
         ticket.setRequester(actor);
         Ticket guardado = tickets.save(ticket);
         eventos.record(guardado, actor, TicketEventService.CREADO, null, TicketStatus.OPEN.name());
+        embeddings.indexar(guardado);
         return TicketResponse.from(guardado);
     }
 
@@ -70,6 +74,27 @@ public class TicketService {
         currentUser.requireRole(actor, Role.AGENT, Role.ADMIN);
         Ticket ticket = buscarVisible(id, actor);
 
+        if (request.titulo() != null && request.titulo().isBlank()) {
+            throw ApiException.badRequest("El título no puede estar vacío");
+        }
+        if (request.descripcion() != null && request.descripcion().isBlank()) {
+            throw ApiException.badRequest("La descripción no puede estar vacía");
+        }
+
+        boolean textoCambio = false;
+        if (request.titulo() != null && !java.util.Objects.equals(ticket.getTitulo(), request.titulo())) {
+            eventos.record(ticket, actor, TicketEventService.TITULO_CAMBIADO,
+                    ticket.getTitulo(), request.titulo());
+            ticket.setTitulo(request.titulo());
+            textoCambio = true;
+        }
+        if (request.descripcion() != null
+                && !java.util.Objects.equals(ticket.getDescripcion(), request.descripcion())) {
+            eventos.record(ticket, actor, TicketEventService.DESCRIPCION_CAMBIADA,
+                    ticket.getDescripcion(), request.descripcion());
+            ticket.setDescripcion(request.descripcion());
+            textoCambio = true;
+        }
         if (request.status() != null && ticket.getStatus() != request.status()) {
             eventos.record(ticket, actor, TicketEventService.ESTADO_CAMBIADO,
                     ticket.getStatus().name(), request.status().name());
@@ -86,6 +111,9 @@ public class TicketService {
             ticket.setCategory(request.category());
         }
         ticket.setUpdatedAt(Instant.now());
+        if (textoCambio) {
+            embeddings.indexar(ticket);
+        }
         return TicketResponse.from(ticket);
     }
 

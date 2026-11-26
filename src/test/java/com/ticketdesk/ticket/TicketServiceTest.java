@@ -22,6 +22,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.ticketdesk.common.ApiException;
 import com.ticketdesk.common.CurrentUser;
+import com.ticketdesk.embedding.EmbeddingService;
 import com.ticketdesk.event.TicketEventService;
 import com.ticketdesk.ticket.dto.AssignRequest;
 import com.ticketdesk.ticket.dto.CreateTicketRequest;
@@ -42,6 +43,8 @@ class TicketServiceTest {
     private TicketEventService eventos;
     @Mock
     private CurrentUser currentUser;
+    @Mock
+    private EmbeddingService embeddings;
     @InjectMocks
     private TicketService service;
 
@@ -62,6 +65,7 @@ class TicketServiceTest {
         assertEquals(Category.OTHER, respuesta.category());
         assertEquals("Cliente", respuesta.requesterName());
         verify(eventos).record(any(Ticket.class), eq(cliente), eq(TicketEventService.CREADO), isNull(), eq("OPEN"));
+        verify(embeddings).indexar(any(Ticket.class));
     }
 
     @Test
@@ -84,7 +88,8 @@ class TicketServiceTest {
                 .requireRole(cliente, Role.AGENT, Role.ADMIN);
 
         assertThrows(ApiException.class,
-                () -> service.patch(10L, cliente, new UpdateTicketRequest(TicketStatus.RESOLVED, null, null)));
+                () -> service.patch(10L, cliente,
+                        new UpdateTicketRequest(null, null, TicketStatus.RESOLVED, null, null)));
         verify(tickets, never()).findById(any());
     }
 
@@ -95,10 +100,23 @@ class TicketServiceTest {
         when(tickets.findById(10L)).thenReturn(Optional.of(ticket));
 
         TicketResponse respuesta = service.patch(10L, agente,
-                new UpdateTicketRequest(TicketStatus.IN_PROGRESS, null, null));
+                new UpdateTicketRequest(null, null, TicketStatus.IN_PROGRESS, null, null));
 
         assertEquals(TicketStatus.IN_PROGRESS, respuesta.status());
         verify(eventos).record(ticket, agente, TicketEventService.ESTADO_CAMBIADO, "OPEN", "IN_PROGRESS");
+    }
+
+    @Test
+    void cambiarElTituloRegistraElEventoYReindexa() {
+        User agente = usuario(2L, "Agente", Role.AGENT);
+        Ticket ticket = ticket(usuario(1L, "Cliente", Role.CLIENT));
+        when(tickets.findById(10L)).thenReturn(Optional.of(ticket));
+
+        service.patch(10L, agente, new UpdateTicketRequest("Nuevo título", null, null, null, null));
+
+        verify(eventos).record(ticket, agente, TicketEventService.TITULO_CAMBIADO,
+                "No funciona", "Nuevo título");
+        verify(embeddings).indexar(ticket);
     }
 
     @Test

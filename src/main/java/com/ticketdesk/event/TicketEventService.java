@@ -15,6 +15,8 @@ import com.ticketdesk.user.User;
 public class TicketEventService {
 
     public static final String CREADO = "CREATED";
+    public static final String TITULO_CAMBIADO = "TITLE_CHANGED";
+    public static final String DESCRIPCION_CAMBIADA = "DESCRIPTION_CHANGED";
     public static final String ESTADO_CAMBIADO = "STATUS_CHANGED";
     public static final String PRIORIDAD_CAMBIADA = "PRIORITY_CHANGED";
     public static final String CATEGORIA_CAMBIADA = "CATEGORY_CHANGED";
