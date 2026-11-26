@@ -1,0 +1,104 @@
+# TicketDesk AI
+
+[![CI](https://github.com/LucasGonzaloR03/ticketdesk-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/LucasGonzaloR03/ticketdesk-ai/actions/workflows/ci.yml)
+
+API de tickets de soporte con autenticación JWT, roles, análisis de IA desacoplado del proveedor y detección de duplicados con `pgvector`. Es el backend de una demo de portfolio; el frontend Angular vive en un repositorio separado.
+
+## Stack
+
+- Java 21, Spring Boot 3.5.16, Maven (wrapper incluido).
+- PostgreSQL 16 + extensión `pgvector` (Neon en la demo), Flyway para migraciones.
+- Spring Security + JWT (`jjwt`), roles `CLIENT`, `AGENT` y `ADMIN`.
+- AES-256-GCM para cifrar la API key de IA de cada usuario.
+- springdoc/OpenAPI, Spring Boot Actuator (`/health`), JUnit 5 + Mockito.
+- CI: GitHub Actions con `bash ./mvnw -B -ntp clean verify`.
+
+## Arquitectura en pocas palabras
+
+- `auth`: login/registro, filtro JWT y configuración de seguridad (CORS configurable).
+- `user`: configuración de IA por usuario; la clave se guarda cifrada y sólo se descifra en memoria al usarla.
+- `ai`: interfaz `AiProvider`, `MockProvider` por defecto y un resolvedor que elige proveedor y clave.
+- `embedding`: genera vectores de 384 dimensiones (hash determinista local) y busca similares con pgvector.
+- `ticket` / `comment` / `event`: dominio, comentarios (con versión interna) e historial de cambios.
+- `common`: manejo consistente de errores mediante `ProblemDetail`.
+
+La IA está detrás de una abstracción: `classify` y `suggest-reply` **no modifican** el ticket; `summary` sí guarda el resumen. Sin configuración, se usa `MockProvider` y no hace falta clave.
+
+## Usuarios demo
+
+Creados por la migración `V2__seed_demo_users.sql`:
+
+| Email | Rol |
+| --- | --- |
+| `cliente@ticketdesk.dev` | CLIENT |
+| `agente@ticketdesk.dev` | AGENT |
+| `admin@ticketdesk.dev` | ADMIN |
+| `segundo@ticketdesk.dev` | CLIENT |
+
+Password para todos: `demo1234`.
+
+## Endpoints principales
+
+| Método | Ruta | Permiso |
+| --- | --- | --- |
+| POST | `/api/auth/register`, `/api/auth/login` | público |
+| GET | `/api/tickets` | autenticado (filtrado por usuario/rol) |
+| POST | `/api/tickets` | autenticado |
+| GET / PATCH / DELETE | `/api/tickets/{id}` | autenticado / según rol |
+| PUT | `/api/tickets/{id}/assignee` | agente/admin |
+| GET / POST | `/api/tickets/{id}/comments` | autenticado (comentario interno: agente/admin) |
+| GET | `/api/tickets/{id}/events` | agente/admin |
+| GET | `/api/tickets/{id}/duplicates?limit=5&minSimilarity=0.80` | autenticado |
+| POST | `/api/tickets/{id}/ai/classify`, `/summary`, `/suggest-reply` | agente/admin |
+| GET / PUT / DELETE | `/api/me/ai-settings` | autenticado |
+| GET | `/health`, `/api/ping` | público |
+
+Documentación interactiva: `/swagger-ui.html`. En Swagger, el botón **Authorize** espera el JWT **sin** el prefijo `Bearer`.
+
+## Ejecutar en local
+
+```bash
+cp .env.example .env      # completar DB_URL, JWT_SECRET y MASTER_KEY
+.\\mvnw.cmd -B -ntp clean verify
+.\\mvnw.cmd spring-boot:run
+```
+
+En PowerShell los binarios son `*.cmd`. La API queda en `http://localhost:8080`.
+
+Variables de entorno:
+
+| Variable | Descripción |
+| --- | --- |
+| `DB_URL` | JDBC de PostgreSQL, con `sslmode=require` si usa Neon. |
+| `JWT_SECRET` | Base64 de 32 bytes aleatorios. |
+| `JWT_EXPIRATION_MINUTES` | Opcional, default `60`. |
+| `MASTER_KEY` | Base64 de 32 bytes para AES-GCM. |
+| `CORS_ALLOWED_ORIGINS` | Orígenes permitidos separados por coma; default `http://localhost:4200`. |
+
+`src/main/resources/application.yml` toma todas desde el entorno. `.env` está ignorado por Git: **no versionar secretos**.
+
+## Docker y Render
+
+El `Dockerfile` es multi-stage: compila con JDK 21 y ejecuta con JRE 21, usuario no-root y `HEALTHCHECK /health`. Render inyecta `SERVER_PORT`.
+
+```bash
+docker build -t ticketdesk-ai .
+docker run --env-file .env -p 8080:8080 ticketdesk-ai
+```
+
+`render.yaml` deja armado el Web Service con `healthCheckPath: /health`. Las variables `DB_URL`, `JWT_SECRET`, `MASTER_KEY` y `CORS_ALLOWED_ORIGINS` se cargan en el dashboard de Render (`sync: false`). En producción, `CORS_ALLOWED_ORIGINS` debe ser la URL exacta del frontend en Vercel, sin barra final.
+
+## Demo rápida
+
+1. Entrar con `cliente@ticketdesk.dev` y crear un ticket.
+2. Cerrar sesión y entrar con `agente@ticketdesk.dev`.
+3. En el panel del agente, tomar el ticket y abrirlo.
+4. En la pestaña **IA**, usar `Clasificar`, `Resumir` y `Sugerir respuesta` (con `MockProvider`).
+5. En **Historial** se ven `CREATED`/`ASSIGNED`; en **Duplicados**, tickets similares.
+6. Un cliente que intente abrir `/agent` es redirigido a `/tickets`.
+
+## Troubleshooting
+
+- Si el navegador marca CORS, revisar que el origin sea `http://localhost:4200` (no `127.0.0.1`) y que `CORS_ALLOWED_ORIGINS` coincida exactamente.
+- El Delete de `/api/me/ai-settings` limpia proveedor, modelo y clave: vuelve a usarse `MockProvider`.
+- Testcontainers quedó postergado porque no hay Docker/WSL en el entorno de desarrollo; la CI cubre 55 tests unitarios.
