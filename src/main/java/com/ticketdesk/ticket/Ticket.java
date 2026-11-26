@@ -43,6 +43,10 @@ public class Ticket {
     @Column(length = 100)
     private Category category;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private TicketSource source;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "requester_id", nullable = false)
     private User requester;
@@ -117,6 +121,14 @@ public class Ticket {
 
     public void setCategory(Category category) {
         this.category = category;
+    }
+
+    public TicketSource getSource() {
+        return source;
+    }
+
+    public void setSource(TicketSource source) {
+        this.source = source;
     }
 
     public User getRequester() {

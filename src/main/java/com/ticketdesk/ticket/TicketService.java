@@ -46,6 +46,7 @@ public class TicketService {
         ticket.setStatus(TicketStatus.OPEN);
         ticket.setPriority(request.priority() == null ? Priority.MEDIUM : request.priority());
         ticket.setCategory(request.category() == null ? Category.OTHER : request.category());
+        ticket.setSource(request.source() == null ? TicketSource.MANUAL : request.source());
         ticket.setRequester(actor);
         Ticket guardado = tickets.save(ticket);
         eventos.record(guardado, actor, TicketEventService.CREADO, null, TicketStatus.OPEN.name());

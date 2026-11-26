@@ -5,6 +5,7 @@ import java.time.Instant;
 import com.ticketdesk.ticket.Category;
 import com.ticketdesk.ticket.Priority;
 import com.ticketdesk.ticket.Ticket;
+import com.ticketdesk.ticket.TicketSource;
 import com.ticketdesk.ticket.TicketStatus;
 
 public record TicketResponse(
@@ -20,7 +21,8 @@ public record TicketResponse(
         String assigneeName,
         String summary,
         Instant createdAt,
-        Instant updatedAt) {
+        Instant updatedAt,
+        TicketSource source) {
 
     public static TicketResponse from(Ticket ticket) {
         return new TicketResponse(
@@ -36,6 +38,7 @@ public record TicketResponse(
                 ticket.getAssignee() == null ? null : ticket.getAssignee().getName(),
                 ticket.getSummary(),
                 ticket.getCreatedAt(),
-                ticket.getUpdatedAt());
+                ticket.getUpdatedAt(),
+                ticket.getSource());
     }
 }

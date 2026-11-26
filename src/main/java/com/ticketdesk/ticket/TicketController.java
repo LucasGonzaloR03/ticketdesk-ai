@@ -14,10 +14,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.ticketdesk.common.CurrentUser;
 import com.ticketdesk.ticket.dto.AssignRequest;
 import com.ticketdesk.ticket.dto.CreateTicketRequest;
+import com.ticketdesk.ticket.dto.TicketImportPreview;
 import com.ticketdesk.ticket.dto.TicketResponse;
 import com.ticketdesk.ticket.dto.UpdateTicketRequest;
 import com.ticketdesk.user.User;
@@ -30,15 +32,22 @@ public class TicketController {
 
     private final CurrentUser currentUser;
     private final TicketService tickets;
+    private final TicketImportService importador;
 
-    public TicketController(CurrentUser currentUser, TicketService tickets) {
+    public TicketController(CurrentUser currentUser, TicketService tickets, TicketImportService importador) {
         this.currentUser = currentUser;
         this.tickets = tickets;
+        this.importador = importador;
     }
 
     @PostMapping
     public TicketResponse create(@Valid @RequestBody CreateTicketRequest request) {
         return tickets.create(currentUser.get(), request);
+    }
+
+    @PostMapping("/import")
+    public TicketImportPreview importPdf(@RequestParam("file") MultipartFile file) {
+        return importador.preview(file);
     }
 
     @GetMapping
