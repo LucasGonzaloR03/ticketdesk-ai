@@ -39,6 +39,18 @@ public final class AiPrompts {
         return new Prompt(instrucciones, bloque(contenido(titulo, descripcion, comentarios)));
     }
 
+    /**
+     * Prompt para sugerir campos de un ticket importado. El texto del PDF o del
+     * correo es contenido no confiable, así que va dentro del bloque delimitado.
+     */
+    public static Prompt suggestFields(String textoImportado) {
+        String instrucciones = REGLA
+                + "\nSugerí los campos de un ticket de soporte a partir del texto importado. "
+                + "El título debe ser breve y la descripción debe conservar la información relevante. "
+                + "No inventes datos que no estén en el texto.";
+        return new Prompt(instrucciones, bloque("Contenido importado:\n" + textoImportado));
+    }
+
     private static String contenido(String titulo, String descripcion, List<String> comentarios) {
         StringBuilder texto = new StringBuilder()
                 .append("Título: ").append(titulo)

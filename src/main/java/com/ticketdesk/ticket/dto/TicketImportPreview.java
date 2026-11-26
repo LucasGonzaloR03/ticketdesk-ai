@@ -11,5 +11,6 @@ public record TicketImportPreview(
         String nombreArchivo,
         int paginas,
         int caracteres,
-        boolean recortado) {
+        boolean recortado,
+        String provider) {
 }

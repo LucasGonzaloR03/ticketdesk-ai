@@ -37,9 +37,11 @@ Modelos incluidos (verificados en la documentación oficial):
 
 La arquitectura permite agregar otros proveedores (por ejemplo OpenRouter o Groq) sin tocar `AiService`.
 
-La importación desde PDF (`POST /api/tickets/import`) extrae texto con PDFBox y sugiere campos con heurísticas deterministas, pero **no crea el ticket**: la SPA muestra un preview editable y confirma con `POST /api/tickets`, marcando `source: 'PDF'`. El archivo original no se persiste y los PDFs escaneados (imágenes) requieren OCR, que no está incluido.
+La importación desde PDF (`POST /api/tickets/import`) extrae texto con PDFBox y sugiere título, descripción, categoría y prioridad. Si el usuario configuró un proveedor real con clave, la sugerencia la hace la IA; si no hay clave, el proveedor falla o el JSON viene mal, se usan heurísticas deterministas. En ambos casos el preview incluye `provider` (nombre del proveedor o `null`) y **no crea el ticket**: la SPA muestra un preview editable y confirma con `POST /api/tickets`, marcando `source: 'PDF'`. El archivo original no se persiste y los PDFs escaneados (imágenes) requieren OCR, que no está incluido.
 
-La importación desde correo (`POST /api/tickets/import-email`) acepta archivos `.eml`, extrae asunto, remitente, fecha y cuerpo (texto plano o HTML convertido con jsoup), e ignora los adjuntos. Tampoco crea el ticket: confirma con `source: 'EMAIL'`. No hay IMAP ni soporte para `.msg` de Outlook.
+La importación desde correo (`POST /api/tickets/import-email`) acepta archivos `.eml`, extrae asunto, remitente, fecha y cuerpo (texto plano o HTML convertido con jsoup), e ignora los adjuntos. Con clave, la IA sugiere los campos y se conservan las líneas `De:` y `Fecha:` del preview; sin clave se mantienen las heurísticas de siempre. Tampoco crea el ticket: confirma con `source: 'EMAIL'`. No hay IMAP ni soporte para `.msg` de Outlook.
+
+El texto importado viaja dentro del bloque `<datos_no_confiables>` para mitigar prompt injection, y la clave se descifra sólo durante la llamada. La API key nunca se pide en la pantalla de importación: se usa la guardada en Config. IA.
 
 ## Usuarios demo
 
@@ -117,11 +119,11 @@ docker run --env-file .env -p 8080:8080 ticketdesk-ai
 5. En **Historial** se ven `CREATED`/`ASSIGNED`; en **Duplicados**, tickets similares.
 6. Un cliente que intente abrir `/agent` es redirigido a `/tickets`.
 7. En **Config. IA** se elige proveedor y modelo con selects; con `MOCK` no se pide clave. Si se pega una key de otro proveedor, la SPA sugiere el cambio por prefijo pero espera confirmación.
-8. En el frontend, **Importar** permite elegir PDF o correo `.eml`, muestra el preview editable y crea el ticket con `source: 'PDF'` o `'EMAIL'`.
+8. En el frontend, **Importar** permite elegir PDF o correo `.eml`, muestra el preview editable y crea el ticket con `source: 'PDF'` o `'EMAIL'`. Sin clave se ven las heurísticas; si configuraste OpenAI, Anthropic o Gemini, el preview indica `Sugerido por …`.
 
 ## Troubleshooting
 
 - Si el navegador marca CORS, revisar que el origin sea `http://localhost:4200` (no `127.0.0.1`) y que `CORS_ALLOWED_ORIGINS` coincida exactamente.
 - El Delete de `/api/me/ai-settings` limpia proveedor, modelo y clave: vuelve a usarse `MockProvider`.
 - Los proveedores reales se prueban con HTTP simulado; para usarlos en vivo hay que cargar la propia clave en la SPA (este repo no incluye ninguna).
-- Testcontainers quedó postergado porque no hay Docker/WSL en el entorno de desarrollo; la CI cubre 94 tests unitarios.
+- Testcontainers quedó postergado porque no hay Docker/WSL en el entorno de desarrollo; la CI cubre 105 tests unitarios.

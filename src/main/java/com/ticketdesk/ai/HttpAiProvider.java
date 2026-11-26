@@ -22,6 +22,14 @@ abstract class HttpAiProvider implements AiProvider {
             + "prioridad debe ser LOW, MEDIUM, HIGH o CRITICAL; motivo es un texto breve. "
             + "No escribas markdown ni texto adicional.";
 
+    private static final String FORMATO_SUGERENCIA =
+            "\nRespondé únicamente con un objeto JSON con las claves titulo, descripcion, "
+            + "categoria, prioridad y motivo. titulo y descripcion son textos en español basados "
+            + "en el contenido recibido, sin inventar datos. "
+            + "categoria debe ser BILLING, TECHNICAL, ACCOUNT u OTHER; "
+            + "prioridad debe ser LOW, MEDIUM, HIGH o CRITICAL; motivo es un texto breve. "
+            + "No escribas markdown ni texto adicional.";
+
     protected final AiHttp http;
     protected final ObjectMapper mapper = new ObjectMapper();
 
@@ -53,6 +61,12 @@ abstract class HttpAiProvider implements AiProvider {
         return llamar(prompt, modelo, apiKey, false);
     }
 
+    @Override
+    public AiFieldSuggestion suggestFields(Prompt prompt, String modelo, String apiKey) {
+        Prompt conFormato = new Prompt(prompt.instrucciones() + FORMATO_SUGERENCIA, prompt.contenido());
+        return parsearSugerencia(llamar(conFormato, modelo, apiKey, true));
+    }
+
     protected String llamar(Prompt prompt, String modelo, String apiKey, boolean jsonMode) {
         String respuesta = http.postJson(url(modelo), headers(apiKey), body(prompt, modelo, jsonMode));
         return extraerTexto(respuesta);
@@ -75,11 +89,7 @@ abstract class HttpAiProvider implements AiProvider {
     }
 
     private AiClassification parsearClasificacion(String texto) {
-        String limpio = texto.trim()
-                .replaceFirst("^```(?:json)?", "")
-                .replaceFirst("```$", "")
-                .trim();
-        JsonNode nodo = arbol(limpio);
+        JsonNode nodo = arbol(limpiar(texto));
         String categoriaTexto = valor(nodo, "categoria", "category");
         String prioridadTexto = valor(nodo, "prioridad", "priority");
         String motivo = valor(nodo, "motivo", "reason");
@@ -87,6 +97,33 @@ abstract class HttpAiProvider implements AiProvider {
                 enumO(Category.class, categoriaTexto, Category.OTHER),
                 enumO(Priority.class, prioridadTexto, Priority.MEDIUM),
                 motivo.isEmpty() ? "Clasificación generada por " + nombre() : motivo);
+    }
+
+    /**
+     * Acá sí queremos fallar: si la IA devuelve un JSON incompleto o un enum
+     * inventado, el importador cae a las heurísticas en vez de mostrar un
+     * título vacío o una categoría inexistente.
+     */
+    private AiFieldSuggestion parsearSugerencia(String texto) {
+        JsonNode nodo = arbol(limpiar(texto));
+        String titulo = valor(nodo, "titulo", "title").trim();
+        String descripcion = valor(nodo, "descripcion", "description").trim();
+        if (titulo.isEmpty() || descripcion.isEmpty()) {
+            throw ApiException.badRequest("El proveedor " + nombre() + " devolvió campos incompletos.");
+        }
+        return new AiFieldSuggestion(
+                titulo,
+                descripcion,
+                enumEstricto(Category.class, valor(nodo, "categoria", "category")),
+                enumEstricto(Priority.class, valor(nodo, "prioridad", "priority")),
+                valor(nodo, "motivo", "reason").trim());
+    }
+
+    private static String limpiar(String texto) {
+        return texto.trim()
+                .replaceFirst("^```(?:json)?", "")
+                .replaceFirst("```$", "")
+                .trim();
     }
 
     private static String valor(JsonNode nodo, String... nombres) {
@@ -104,6 +141,15 @@ abstract class HttpAiProvider implements AiProvider {
             return Enum.valueOf(tipo, texto.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException | NullPointerException error) {
             return defecto;
+        }
+    }
+
+    private <E extends Enum<E>> E enumEstricto(Class<E> tipo, String texto) {
+        try {
+            return Enum.valueOf(tipo, texto.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException | NullPointerException error) {
+            throw ApiException.badRequest(
+                    "El proveedor " + nombre() + " devolvió una " + tipo.getSimpleName() + " inválida.");
         }
     }
 }

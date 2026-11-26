@@ -54,6 +54,37 @@ class AnthropicProviderTest {
     }
 
     @Test
+    void sugiereCamposDesdeBloquesDeTexto() throws Exception {
+        String json = "{\"titulo\":\"No entra al sistema\",\"descripcion\":\"Error 500 al iniciar\","
+                + "\"categoria\":\"TECHNICAL\",\"prioridad\":\"CRITICAL\",\"motivo\":\"Error 500\"}";
+        com.fasterxml.jackson.databind.node.ArrayNode bloques = mapper.createArrayNode();
+        bloques.addObject().put("type", "text").put("text", json);
+        FakeAiHttp http = new FakeAiHttp(
+                mapper.createObjectNode().set("content", bloques).toString());
+        AnthropicProvider provider = new AnthropicProvider(http);
+
+        AiFieldSuggestion sugerencia = provider.suggestFields(
+                AiPrompts.suggestFields("Error 500 al iniciar"), "claude-haiku-5-5", "sk-ant-prueba");
+
+        assertEquals("No entra al sistema", sugerencia.titulo());
+        assertEquals(Category.TECHNICAL, sugerencia.categoria());
+        assertEquals(Priority.CRITICAL, sugerencia.prioridad());
+        assertTrue(mapper.readTree(http.body).get("system").asText().contains("descripcion"));
+    }
+
+    @Test
+    void unJsonInvalidoSeRechazaParaQueElImportadorUseHeuristicas() {
+        com.fasterxml.jackson.databind.node.ArrayNode bloques = mapper.createArrayNode();
+        bloques.addObject().put("type", "text").put("text", "esto no es json");
+        FakeAiHttp http = new FakeAiHttp(
+                mapper.createObjectNode().set("content", bloques).toString());
+        AnthropicProvider provider = new AnthropicProvider(http);
+
+        assertThrows(ApiException.class, () -> provider.suggestFields(
+                AiPrompts.suggestFields("texto"), "claude-haiku-5-5", "sk-ant-prueba"));
+    }
+
+    @Test
     void respuestaSinTextoDaErrorClaro() {
         FakeAiHttp http = new FakeAiHttp("{\"content\":[]}");
         AnthropicProvider provider = new AnthropicProvider(http);

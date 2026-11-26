@@ -15,4 +15,7 @@ public interface AiProvider {
     String summarize(Prompt prompt, String modelo, String apiKey);
 
     String suggestReply(Prompt prompt, String modelo, String apiKey);
+
+    /** Sugiere campos para un preview de importación, sin persistir nada. */
+    AiFieldSuggestion suggestFields(Prompt prompt, String modelo, String apiKey);
 }

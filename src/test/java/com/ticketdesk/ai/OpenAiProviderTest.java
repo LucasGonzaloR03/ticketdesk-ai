@@ -51,6 +51,40 @@ class OpenAiProviderTest {
     }
 
     @Test
+    void sugiereCamposYValidaLosEnums() throws Exception {
+        String json = "{\"titulo\":\"Error al pagar\",\"descripcion\":\"La tarjeta fue rechazada\","
+                + "\"categoria\":\"BILLING\",\"prioridad\":\"HIGH\",\"motivo\":\"Pago rechazado\"}";
+        FakeAiHttp http = new FakeAiHttp(mapper.createObjectNode().put("output_text", json).toString());
+        OpenAiProvider provider = new OpenAiProvider(http);
+
+        AiFieldSuggestion sugerencia = provider.suggestFields(
+                AiPrompts.suggestFields("La tarjeta fue rechazada"), "gpt-6-luna", "sk-prueba");
+
+        assertEquals("Error al pagar", sugerencia.titulo());
+        assertEquals("La tarjeta fue rechazada", sugerencia.descripcion());
+        assertEquals(Category.BILLING, sugerencia.categoria());
+        assertEquals(Priority.HIGH, sugerencia.prioridad());
+        assertEquals("Pago rechazado", sugerencia.motivo());
+        JsonNode request = mapper.readTree(http.body);
+        assertEquals("json_object", request.get("text").get("format").get("type").asText());
+        assertTrue(request.get("instructions").asText().contains("titulo"));
+        assertTrue(request.get("input").asText().contains("<datos_no_confiables>"));
+    }
+
+    @Test
+    void unaCategoriaInventadaSeRechazaParaQueElImportadorUseHeuristicas() {
+        String json = "{\"titulo\":\"Título\",\"descripcion\":\"Descripción\","
+                + "\"categoria\":\"MARKETING\",\"prioridad\":\"HIGH\"}";
+        FakeAiHttp http = new FakeAiHttp(mapper.createObjectNode().put("output_text", json).toString());
+        OpenAiProvider provider = new OpenAiProvider(http);
+
+        ApiException error = assertThrows(ApiException.class, () -> provider.suggestFields(
+                AiPrompts.suggestFields("texto"), "gpt-6-luna", "sk-prueba"));
+
+        assertTrue(error.getMessage().contains("Category inválida"));
+    }
+
+    @Test
     void respuestaSinTextoDaErrorClaro() {
         FakeAiHttp http = new FakeAiHttp("{\"output\":[]}");
         OpenAiProvider provider = new OpenAiProvider(http);

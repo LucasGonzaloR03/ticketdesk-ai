@@ -1,12 +1,14 @@
 package com.ticketdesk.ticket;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 import java.nio.charset.StandardCharsets;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -27,8 +29,16 @@ class TicketEmailImportServiceTest {
     @Spy
     private TicketFieldSuggester sugerencias = new TicketFieldSuggester();
 
+    @Mock
+    private AiImportSuggester ai;
+
     @InjectMocks
     private TicketEmailImportService service;
+
+    @BeforeEach
+    void setUp() {
+        when(ai.sugerir(any(), any())).thenAnswer(invocacion -> invocacion.getArgument(1));
+    }
 
     @Test
     void usaElAsuntoComotituloYArmaLaDescripcionConLosDatosDelCorreo() {
@@ -50,6 +60,7 @@ class TicketEmailImportServiceTest {
         assertEquals(Priority.HIGH, preview.priority());
         assertEquals(1, preview.adjuntos());
         assertEquals(36, preview.caracteres());
+        assertNull(preview.provider());
     }
 
     @Test

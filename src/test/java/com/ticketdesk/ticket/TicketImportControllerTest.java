@@ -1,7 +1,9 @@
 package com.ticketdesk.ticket;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -33,11 +35,13 @@ class TicketImportControllerTest {
 
     @BeforeEach
     void setUp() {
+        AiImportSuggester ai = mock(AiImportSuggester.class);
+        when(ai.sugerir(any(), any())).thenAnswer(invocacion -> invocacion.getArgument(1));
         TicketController controller = new TicketController(
                 mock(CurrentUser.class),
                 mock(TicketService.class),
-                new TicketImportService(new PdfTextExtractor(), new TicketFieldSuggester()),
-                new TicketEmailImportService(new EmailTextExtractor(), new TicketFieldSuggester()));
+                new TicketImportService(new PdfTextExtractor(), new TicketFieldSuggester(), ai),
+                new TicketEmailImportService(new EmailTextExtractor(), new TicketFieldSuggester(), ai));
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();

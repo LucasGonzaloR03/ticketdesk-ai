@@ -13,5 +13,6 @@ public record TicketEmailPreview(
         String nombreArchivo,
         int caracteres,
         int adjuntos,
-        boolean recortado) {
+        boolean recortado,
+        String provider) {
 }

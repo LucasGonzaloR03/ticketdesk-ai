@@ -52,6 +52,26 @@ class GeminiProviderTest {
     }
 
     @Test
+    void sugiereCamposConJsonDentroDeBloques() throws Exception {
+        String json = "{\"title\":\"Cambio de email\",\"description\":\"Quiero actualizar mi correo\","
+                + "\"category\":\"ACCOUNT\",\"priority\":\"LOW\"}";
+        FakeAiHttp http = new FakeAiHttp(respuestaConTexto("```json\n" + json + "\n```"));
+        GeminiProvider provider = new GeminiProvider(http);
+
+        AiFieldSuggestion sugerencia = provider.suggestFields(
+                AiPrompts.suggestFields("Quiero actualizar mi correo"), "gemini-4-carbon", "AIza-prueba");
+
+        assertEquals("Cambio de email", sugerencia.titulo());
+        assertEquals("Quiero actualizar mi correo", sugerencia.descripcion());
+        assertEquals(Category.ACCOUNT, sugerencia.categoria());
+        assertEquals(Priority.LOW, sugerencia.prioridad());
+        JsonNode request = mapper.readTree(http.body);
+        assertEquals("application/json", request.get("generationConfig").get("responseMimeType").asText());
+        assertTrue(request.get("system_instruction").get("parts").get(0).get("text").asText()
+                .contains("titulo"));
+    }
+
+    @Test
     void respuestaSinTextoDaErrorClaro() {
         FakeAiHttp http = new FakeAiHttp("{\"candidates\":[]}");
         GeminiProvider provider = new GeminiProvider(http);

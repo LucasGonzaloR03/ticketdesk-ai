@@ -35,4 +35,10 @@ public class MockProvider implements AiProvider {
         return "Hola, gracias por contactarnos. Estamos revisando tu consulta y te respondemos "
                 + "a la brevedad. (Borrador generado por MockProvider; revisalo antes de enviarlo.)";
     }
+
+    @Override
+    public AiFieldSuggestion suggestFields(Prompt prompt, String modelo, String apiKey) {
+        return new AiFieldSuggestion("Ticket de ejemplo", "Contenido de ejemplo para el preview.",
+                Category.TECHNICAL, Priority.MEDIUM, "Sugerencia de ejemplo generada por MockProvider");
+    }
 }
