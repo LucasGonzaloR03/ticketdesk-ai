@@ -61,9 +61,9 @@ class AiServiceTest {
     @Test
     void clasificarEsSugerenciaYNoModificaElTicket() {
         when(tickets.buscarVisible(1L, agente)).thenReturn(ticket);
-        when(resolver.resolver(agente)).thenReturn(new Seleccion(provider, null));
+        when(resolver.resolver(agente)).thenReturn(new Seleccion(provider, null, null));
         when(provider.nombre()).thenReturn("MOCK");
-        when(provider.classify(any(Prompt.class), isNull()))
+        when(provider.classify(any(Prompt.class), isNull(), isNull()))
                 .thenReturn(new AiClassification(Category.TECHNICAL, Priority.HIGH, "motivo"));
 
         ClassificationResponse respuesta = service.classify(1L, agente);
@@ -73,7 +73,7 @@ class AiServiceTest {
         assertEquals("MOCK", respuesta.provider());
         assertNull(ticket.getCategory());
         assertEquals(Priority.MEDIUM, ticket.getPriority());
-        verify(provider).classify(any(Prompt.class), isNull());
+        verify(provider).classify(any(Prompt.class), isNull(), isNull());
     }
 
     @Test
@@ -82,9 +82,9 @@ class AiServiceTest {
         comentario.setBody("Ya reinicié el servicio");
         when(tickets.buscarVisible(1L, agente)).thenReturn(ticket);
         when(comments.findByTicketIdOrderByCreatedAtAsc(1L)).thenReturn(List.of(comentario));
-        when(resolver.resolver(agente)).thenReturn(new Seleccion(provider, null));
+        when(resolver.resolver(agente)).thenReturn(new Seleccion(provider, null, null));
         when(provider.nombre()).thenReturn("MOCK");
-        when(provider.summarize(any(Prompt.class), isNull())).thenReturn("resumen generado");
+        when(provider.summarize(any(Prompt.class), isNull(), isNull())).thenReturn("resumen generado");
 
         SummaryResponse respuesta = service.summary(1L, agente);
 
@@ -92,7 +92,7 @@ class AiServiceTest {
         assertEquals("resumen generado", ticket.getSummary());
         assertNotNull(ticket.getUpdatedAt());
         ArgumentCaptor<Prompt> captor = ArgumentCaptor.forClass(Prompt.class);
-        verify(provider).summarize(captor.capture(), isNull());
+        verify(provider).summarize(captor.capture(), isNull(), isNull());
         assertTrue(captor.getValue().contenido().contains("Ya reinicié el servicio"));
     }
 
@@ -100,9 +100,9 @@ class AiServiceTest {
     void sugerirRespuestaNoEscribeEnElTicket() {
         when(tickets.buscarVisible(1L, agente)).thenReturn(ticket);
         when(comments.findByTicketIdOrderByCreatedAtAsc(1L)).thenReturn(List.of());
-        when(resolver.resolver(agente)).thenReturn(new Seleccion(provider, null));
+        when(resolver.resolver(agente)).thenReturn(new Seleccion(provider, null, null));
         when(provider.nombre()).thenReturn("MOCK");
-        when(provider.suggestReply(any(Prompt.class), isNull())).thenReturn("borrador");
+        when(provider.suggestReply(any(Prompt.class), isNull(), isNull())).thenReturn("borrador");
 
         SuggestReplyResponse respuesta = service.suggestReply(1L, agente);
 

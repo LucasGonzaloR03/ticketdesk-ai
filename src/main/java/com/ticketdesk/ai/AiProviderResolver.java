@@ -9,9 +9,11 @@ import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
+import com.ticketdesk.ai.AiProviderCatalog.Proveedor;
 import com.ticketdesk.common.ApiException;
 import com.ticketdesk.user.AiSettingsService;
 import com.ticketdesk.user.User;
+import com.ticketdesk.user.dto.AiSettingsResponse;
 
 /**
  * Elige el proveedor configurado por el usuario. Si no hay configuración, usa
@@ -21,39 +23,45 @@ import com.ticketdesk.user.User;
 @Component
 public class AiProviderResolver {
 
-    /** Proveedor y clave que se pasan a cada llamada. La clave es null para el mock. */
-    public record Seleccion(AiProvider provider, String apiKey) {
+    /** Proveedor, modelo y clave que se pasan a cada llamada. */
+    public record Seleccion(AiProvider provider, String modelo, String apiKey) {
     }
 
     private final Map<String, AiProvider> providers;
     private final AiSettingsService settings;
+    private final AiProviderCatalog catalogo;
 
-    public AiProviderResolver(List<AiProvider> proveedores, AiSettingsService settings) {
+    public AiProviderResolver(List<AiProvider> proveedores, AiSettingsService settings,
+            AiProviderCatalog catalogo) {
         this.providers = proveedores.stream()
                 .collect(Collectors.toMap(p -> p.nombre().toUpperCase(Locale.ROOT),
                         Function.identity(), (primero, segundo) -> primero));
         this.settings = settings;
+        this.catalogo = catalogo;
         if (!this.providers.containsKey(MockProvider.NOMBRE)) {
             throw new IllegalStateException("Debe existir un AiProvider con nombre MOCK");
         }
     }
 
     public Seleccion resolver(User actor) {
-        String nombre = Optional.ofNullable(settings.get(actor).provider())
+        AiSettingsResponse configuracion = settings.get(actor);
+        String nombre = Optional.ofNullable(configuracion.provider())
                 .map(String::trim)
                 .filter(texto -> !texto.isEmpty())
                 .orElse(MockProvider.NOMBRE);
 
-        if (nombre.equalsIgnoreCase(MockProvider.NOMBRE)) {
-            return new Seleccion(providers.get(MockProvider.NOMBRE), null);
+        Proveedor proveedor = catalogo.buscar(nombre);
+        AiProvider implementacion = providers.get(proveedor.id());
+        if (!proveedor.requiereApiKey()) {
+            return new Seleccion(implementacion, null, null);
         }
 
         String apiKey = settings.apiKey(actor);
-        AiProvider provider = providers.get(nombre.toUpperCase(Locale.ROOT));
-        if (provider == null) {
+        if (implementacion == null) {
             throw ApiException.badRequest("El proveedor '" + nombre
-                    + "' todavía no está implementado. Configurá MOCK o un proveedor disponible.");
+                    + "' todavía no está implementado. Elegí uno de la lista.");
         }
-        return new Seleccion(provider, apiKey);
+        String modelo = catalogo.modelo(proveedor.id(), configuracion.model());
+        return new Seleccion(implementacion, modelo, apiKey);
     }
 }

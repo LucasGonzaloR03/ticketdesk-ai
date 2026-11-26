@@ -7,6 +7,8 @@ import java.time.Instant;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ticketdesk.ai.AiProviderCatalog;
+import com.ticketdesk.ai.AiProviderCatalog.Proveedor;
 import com.ticketdesk.common.ApiException;
 import com.ticketdesk.crypto.AesGcmCryptoService;
 import com.ticketdesk.crypto.Ciphertext;
@@ -19,10 +21,13 @@ public class AiSettingsService {
 
     private final UserAiSettingsRepository settings;
     private final AesGcmCryptoService crypto;
+    private final AiProviderCatalog catalogo;
 
-    public AiSettingsService(UserAiSettingsRepository settings, AesGcmCryptoService crypto) {
+    public AiSettingsService(UserAiSettingsRepository settings, AesGcmCryptoService crypto,
+            AiProviderCatalog catalogo) {
         this.settings = settings;
         this.crypto = crypto;
+        this.catalogo = catalogo;
     }
 
     public AiSettingsResponse get(User user) {
@@ -32,19 +37,32 @@ public class AiSettingsService {
     }
 
     public AiSettingsResponse save(User user, AiSettingsRequest request) {
+        Proveedor proveedor = catalogo.buscar(request.provider());
+        String modelo = catalogo.modelo(proveedor.id(), request.model());
+
         UserAiSettings config = settings.findById(user.getId()).orElseGet(() -> {
             UserAiSettings nueva = new UserAiSettings();
             nueva.setUserId(user.getId());
             return nueva;
         });
 
-        Ciphertext cifrado = crypto.encrypt(request.apiKey(), aad(user));
-        config.setProvider(request.provider().trim());
-        String modelo = request.model();
-        config.setModel(modelo == null || modelo.isBlank() ? null : modelo.trim());
-        config.setEncryptedKey(cifrado.encrypted());
-        config.setIv(cifrado.iv());
-        config.setKeyHint(mascar(request.apiKey()));
+        config.setProvider(proveedor.id());
+        config.setModel(modelo);
+        if (proveedor.requiereApiKey()) {
+            String apiKey = request.apiKey();
+            if (apiKey == null || apiKey.isBlank()) {
+                throw ApiException.badRequest(
+                        "La api key es obligatoria para " + proveedor.nombre());
+            }
+            Ciphertext cifrado = crypto.encrypt(apiKey, aad(user));
+            config.setEncryptedKey(cifrado.encrypted());
+            config.setIv(cifrado.iv());
+            config.setKeyHint(mascar(apiKey));
+        } else {
+            config.setEncryptedKey(null);
+            config.setIv(null);
+            config.setKeyHint(null);
+        }
         config.setUpdatedAt(Instant.now());
         return respuesta(settings.save(config));
     }
@@ -61,7 +79,7 @@ public class AiSettingsService {
     }
 
     /**
-     * La etapa 5 usará este método justo antes de llamar al proveedor: el texto
+     * La etapa 5 usa este método justo antes de llamar al proveedor: el texto
      * plano vive en memoria durante esa llamada y nunca se persiste ni se loguea.
      */
     public String apiKey(User user) {

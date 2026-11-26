@@ -4,9 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -17,8 +19,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.ticketdesk.ai.AiProviderCatalog;
 import com.ticketdesk.common.ApiException;
 import com.ticketdesk.crypto.AesGcmCryptoService;
 import com.ticketdesk.crypto.Ciphertext;
@@ -32,6 +36,8 @@ class AiSettingsServiceTest {
     private UserAiSettingsRepository settings;
     @Mock
     private AesGcmCryptoService crypto;
+    @Spy
+    private AiProviderCatalog catalogo = new AiProviderCatalog();
     @InjectMocks
     private AiSettingsService service;
 
@@ -57,14 +63,14 @@ class AiSettingsServiceTest {
         when(settings.save(any(UserAiSettings.class))).thenAnswer(invocacion -> invocacion.getArgument(0));
 
         AiSettingsResponse respuesta = service.save(usuario,
-                new AiSettingsRequest("OPENAI", "gpt-4o-mini", "sk-prueba-1234"));
+                new AiSettingsRequest("OPENAI", "gpt-6-luna", "sk-prueba-1234"));
 
         ArgumentCaptor<UserAiSettings> captor = ArgumentCaptor.forClass(UserAiSettings.class);
         verify(settings).save(captor.capture());
         UserAiSettings guardado = captor.getValue();
         assertEquals("****1234", respuesta.keyHint());
         assertEquals("OPENAI", guardado.getProvider());
-        assertEquals("gpt-4o-mini", guardado.getModel());
+        assertEquals("gpt-6-luna", guardado.getModel());
         assertEquals(12, guardado.getIv().length);
         assertArrayEquals(new byte[] { 1, 2 }, guardado.getEncryptedKey());
     }
@@ -83,9 +89,48 @@ class AiSettingsServiceTest {
                 new AiSettingsRequest("GEMINI", null, "otra-clave-9876"));
 
         assertEquals("GEMINI", respuesta.provider());
+        assertEquals("gemini-4-hydrogen", respuesta.model());
         assertEquals("****9876", respuesta.keyHint());
-        assertNull(respuesta.model());
         verify(settings).save(existente);
+    }
+
+    @Test
+    void guardarMockNoGuardaClave() {
+        when(settings.findById(5L)).thenReturn(Optional.empty());
+        when(settings.save(any(UserAiSettings.class))).thenAnswer(invocacion -> invocacion.getArgument(0));
+
+        AiSettingsResponse respuesta = service.save(usuario,
+                new AiSettingsRequest("MOCK", null, null));
+
+        ArgumentCaptor<UserAiSettings> captor = ArgumentCaptor.forClass(UserAiSettings.class);
+        verify(settings).save(captor.capture());
+        UserAiSettings guardado = captor.getValue();
+        assertEquals("MOCK", respuesta.provider());
+        assertNull(guardado.getModel());
+        assertNull(guardado.getEncryptedKey());
+        assertNull(guardado.getIv());
+        assertNull(guardado.getKeyHint());
+        verify(crypto, never()).encrypt(anyString(), any(byte[].class));
+    }
+
+    @Test
+    void proveedorRealSinApiKeyDaError() {
+        when(settings.findById(5L)).thenReturn(Optional.empty());
+
+        ApiException error = assertThrows(ApiException.class, () -> service.save(usuario,
+                new AiSettingsRequest("OPENAI", "gpt-6-luna", null)));
+
+        assertEquals("La api key es obligatoria para OpenAI", error.getMessage());
+        verify(settings, never()).save(any(UserAiSettings.class));
+    }
+
+    @Test
+    void modeloFueraDelCatalogoDaError() {
+        ApiException error = assertThrows(ApiException.class, () -> service.save(usuario,
+                new AiSettingsRequest("OPENAI", "gpt-666", "sk-prueba-1234")));
+
+        assertTrue(error.getMessage().contains("no está disponible"));
+        verify(settings, never()).save(any(UserAiSettings.class));
     }
 
     @Test
@@ -93,7 +138,7 @@ class AiSettingsServiceTest {
         UserAiSettings existente = new UserAiSettings();
         existente.setUserId(5L);
         existente.setProvider("OPENAI");
-        existente.setModel("gpt-4o-mini");
+        existente.setModel("gpt-6-luna");
         existente.setEncryptedKey(new byte[] { 7, 8 });
         existente.setIv(new byte[12]);
         existente.setKeyHint("****1234");

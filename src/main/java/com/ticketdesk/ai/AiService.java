@@ -44,7 +44,8 @@ public class AiService {
         Ticket ticket = tickets.buscarVisible(id, actor);
         Seleccion seleccion = resolver.resolver(actor);
         AiClassification resultado = seleccion.provider().classify(
-                AiPrompts.classify(ticket.getTitulo(), ticket.getDescripcion()), seleccion.apiKey());
+                AiPrompts.classify(ticket.getTitulo(), ticket.getDescripcion()),
+                seleccion.modelo(), seleccion.apiKey());
         return new ClassificationResponse(resultado.categoria(), resultado.prioridad(),
                 resultado.motivo(), seleccion.provider().nombre());
     }
@@ -54,7 +55,7 @@ public class AiService {
         Ticket ticket = tickets.buscarVisible(id, actor);
         Prompt prompt = AiPrompts.summarize(ticket.getTitulo(), ticket.getDescripcion(), comentarios(id));
         Seleccion seleccion = resolver.resolver(actor);
-        String resumen = seleccion.provider().summarize(prompt, seleccion.apiKey());
+        String resumen = seleccion.provider().summarize(prompt, seleccion.modelo(), seleccion.apiKey());
 
         ticket.setSummary(resumen);
         ticket.setUpdatedAt(Instant.now());
@@ -66,7 +67,7 @@ public class AiService {
         Ticket ticket = tickets.buscarVisible(id, actor);
         Prompt prompt = AiPrompts.suggestReply(ticket.getTitulo(), ticket.getDescripcion(), comentarios(id));
         Seleccion seleccion = resolver.resolver(actor);
-        String borrador = seleccion.provider().suggestReply(prompt, seleccion.apiKey());
+        String borrador = seleccion.provider().suggestReply(prompt, seleccion.modelo(), seleccion.apiKey());
         return new SuggestReplyResponse(borrador, seleccion.provider().nombre());
     }
 

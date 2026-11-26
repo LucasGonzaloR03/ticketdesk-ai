@@ -19,19 +19,19 @@ public class MockProvider implements AiProvider {
     }
 
     @Override
-    public AiClassification classify(Prompt prompt, String apiKey) {
+    public AiClassification classify(Prompt prompt, String modelo, String apiKey) {
         return new AiClassification(Category.TECHNICAL, Priority.MEDIUM,
                 "Clasificación de ejemplo generada por MockProvider");
     }
 
     @Override
-    public String summarize(Prompt prompt, String apiKey) {
+    public String summarize(Prompt prompt, String modelo, String apiKey) {
         return "Resumen de ejemplo: el cliente reporta un problema y el equipo está revisando el ticket. "
                 + "Generado por MockProvider.";
     }
 
     @Override
-    public String suggestReply(Prompt prompt, String apiKey) {
+    public String suggestReply(Prompt prompt, String modelo, String apiKey) {
         return "Hola, gracias por contactarnos. Estamos revisando tu consulta y te respondemos "
                 + "a la brevedad. (Borrador generado por MockProvider; revisalo antes de enviarlo.)";
     }

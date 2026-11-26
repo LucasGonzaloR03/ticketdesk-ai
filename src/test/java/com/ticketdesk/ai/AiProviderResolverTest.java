@@ -34,17 +34,19 @@ class AiProviderResolverTest {
     @Mock
     private AiProvider openAiProvider;
 
+    private final AiProviderCatalog catalogo = new AiProviderCatalog();
     private final User agente = agente();
 
     @Test
     void sinConfiguracionUsaMockSinPedirClave() {
         when(mockProvider.nombre()).thenReturn("MOCK");
         when(settings.get(agente)).thenReturn(new AiSettingsResponse(null, null, null, null));
-        AiProviderResolver resolver = new AiProviderResolver(List.of(mockProvider), settings);
+        AiProviderResolver resolver = new AiProviderResolver(List.of(mockProvider), settings, catalogo);
 
         Seleccion seleccion = resolver.resolver(agente);
 
         assertSame(mockProvider, seleccion.provider());
+        assertNull(seleccion.modelo());
         assertNull(seleccion.apiKey());
         verify(settings, never()).apiKey(any());
     }
@@ -53,7 +55,7 @@ class AiProviderResolverTest {
     void providerMockExplicitoTampocoPideClave() {
         when(mockProvider.nombre()).thenReturn("MOCK");
         when(settings.get(agente)).thenReturn(new AiSettingsResponse("mock", null, "****1234", null));
-        AiProviderResolver resolver = new AiProviderResolver(List.of(mockProvider), settings);
+        AiProviderResolver resolver = new AiProviderResolver(List.of(mockProvider), settings, catalogo);
 
         Seleccion seleccion = resolver.resolver(agente);
 
@@ -68,7 +70,7 @@ class AiProviderResolverTest {
         when(settings.get(agente)).thenReturn(new AiSettingsResponse("OPENAI", null, null, null));
         when(settings.apiKey(agente)).thenThrow(
                 ApiException.badRequest("No hay API key configurada. Cargala con PUT /api/me/ai-settings"));
-        AiProviderResolver resolver = new AiProviderResolver(List.of(mockProvider), settings);
+        AiProviderResolver resolver = new AiProviderResolver(List.of(mockProvider), settings, catalogo);
 
         ApiException error = assertThrows(ApiException.class, () -> resolver.resolver(agente));
 
@@ -76,25 +78,40 @@ class AiProviderResolverTest {
     }
 
     @Test
-    void proveedorRealConClaveRecibeLaClaveDescifrada() {
+    void proveedorRealConClaveRecibeLaClaveYElModelo() {
         when(mockProvider.nombre()).thenReturn("MOCK");
         when(openAiProvider.nombre()).thenReturn("OPENAI");
-        when(settings.get(agente)).thenReturn(new AiSettingsResponse("OPENAI", "gpt-4o-mini", "****1234", null));
+        when(settings.get(agente)).thenReturn(new AiSettingsResponse("OPENAI", "gpt-6-luna", "****1234", null));
         when(settings.apiKey(agente)).thenReturn("sk-real-1234");
-        AiProviderResolver resolver = new AiProviderResolver(List.of(mockProvider, openAiProvider), settings);
+        AiProviderResolver resolver = new AiProviderResolver(
+                List.of(mockProvider, openAiProvider), settings, catalogo);
 
         Seleccion seleccion = resolver.resolver(agente);
 
         assertSame(openAiProvider, seleccion.provider());
+        assertEquals("gpt-6-luna", seleccion.modelo());
         assertEquals("sk-real-1234", seleccion.apiKey());
     }
 
     @Test
-    void proveedorDesconocidoConClaveDaErrorClaro() {
+    void sinModeloUsaElModeloPorDefectoDelCatalogo() {
         when(mockProvider.nombre()).thenReturn("MOCK");
-        when(settings.get(agente)).thenReturn(new AiSettingsResponse("OTRO", null, "****1234", null));
+        when(openAiProvider.nombre()).thenReturn("OPENAI");
+        when(settings.get(agente)).thenReturn(new AiSettingsResponse("OPENAI", null, "****1234", null));
         when(settings.apiKey(agente)).thenReturn("sk-real-1234");
-        AiProviderResolver resolver = new AiProviderResolver(List.of(mockProvider), settings);
+        AiProviderResolver resolver = new AiProviderResolver(
+                List.of(mockProvider, openAiProvider), settings, catalogo);
+
+        Seleccion seleccion = resolver.resolver(agente);
+
+        assertEquals("gpt-6-luna", seleccion.modelo());
+    }
+
+    @Test
+    void proveedorDesconocidoDaErrorClaro() {
+        when(mockProvider.nombre()).thenReturn("MOCK");
+        when(settings.get(agente)).thenReturn(new AiSettingsResponse("OTRO", null, null, null));
+        AiProviderResolver resolver = new AiProviderResolver(List.of(mockProvider), settings, catalogo);
 
         ApiException error = assertThrows(ApiException.class, () -> resolver.resolver(agente));
 
