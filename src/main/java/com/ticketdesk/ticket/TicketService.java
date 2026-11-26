@@ -111,7 +111,7 @@ public class TicketService {
         tickets.delete(buscarVisible(id, actor));
     }
 
-    private Ticket buscarVisible(Long id, User actor) {
+    public Ticket buscarVisible(Long id, User actor) {
         Ticket ticket = tickets.findById(id)
                 .orElseThrow(() -> ApiException.notFound("No existe el ticket " + id));
         if (actor.getRole() == Role.CLIENT && !ticket.getRequester().getId().equals(actor.getId())) {
