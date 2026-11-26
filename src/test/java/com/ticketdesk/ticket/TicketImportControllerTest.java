@@ -36,7 +36,8 @@ class TicketImportControllerTest {
         TicketController controller = new TicketController(
                 mock(CurrentUser.class),
                 mock(TicketService.class),
-                new TicketImportService(new PdfTextExtractor()));
+                new TicketImportService(new PdfTextExtractor(), new TicketFieldSuggester()),
+                new TicketEmailImportService(new EmailTextExtractor(), new TicketFieldSuggester()));
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
@@ -51,6 +52,28 @@ class TicketImportControllerTest {
                 .andExpect(jsonPath("$.category").value("BILLING"))
                 .andExpect(jsonPath("$.priority").value("HIGH"))
                 .andExpect(jsonPath("$.paginas").value(1));
+    }
+
+    @Test
+    void importaUnCorreoYDevuelveElPreview() throws Exception {
+        String eml = """
+                From: Cliente Demo <cliente@example.com>
+                Subject: Factura urgente del cliente
+                Date: Wed, 26 Nov 2025 10:00:00 +0000
+                MIME-Version: 1.0
+                Content-Type: text/plain; charset=UTF-8
+
+                No puedo iniciar sesion en mi cuenta.
+                """;
+        MockMultipartFile correo = new MockMultipartFile(
+                "file", "factura.eml", "message/rfc822", eml.getBytes(StandardCharsets.UTF_8));
+
+        mockMvc.perform(multipart("/api/tickets/import-email").file(correo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.titulo").value("Factura urgente del cliente"))
+                .andExpect(jsonPath("$.category").value("BILLING"))
+                .andExpect(jsonPath("$.priority").value("HIGH"))
+                .andExpect(jsonPath("$.remitente", Matchers.containsString("cliente@example.com")));
     }
 
     @Test

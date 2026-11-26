@@ -19,6 +19,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.ticketdesk.common.CurrentUser;
 import com.ticketdesk.ticket.dto.AssignRequest;
 import com.ticketdesk.ticket.dto.CreateTicketRequest;
+import com.ticketdesk.ticket.dto.TicketEmailPreview;
 import com.ticketdesk.ticket.dto.TicketImportPreview;
 import com.ticketdesk.ticket.dto.TicketResponse;
 import com.ticketdesk.ticket.dto.UpdateTicketRequest;
@@ -33,11 +34,14 @@ public class TicketController {
     private final CurrentUser currentUser;
     private final TicketService tickets;
     private final TicketImportService importador;
+    private final TicketEmailImportService importadorCorreo;
 
-    public TicketController(CurrentUser currentUser, TicketService tickets, TicketImportService importador) {
+    public TicketController(CurrentUser currentUser, TicketService tickets, TicketImportService importador,
+            TicketEmailImportService importadorCorreo) {
         this.currentUser = currentUser;
         this.tickets = tickets;
         this.importador = importador;
+        this.importadorCorreo = importadorCorreo;
     }
 
     @PostMapping
@@ -48,6 +52,11 @@ public class TicketController {
     @PostMapping("/import")
     public TicketImportPreview importPdf(@RequestParam("file") MultipartFile file) {
         return importador.preview(file);
+    }
+
+    @PostMapping("/import-email")
+    public TicketEmailPreview importEmail(@RequestParam("file") MultipartFile file) {
+        return importadorCorreo.preview(file);
     }
 
     @GetMapping

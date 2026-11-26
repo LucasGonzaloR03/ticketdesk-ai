@@ -2,5 +2,6 @@ package com.ticketdesk.ticket;
 
 public enum TicketSource {
     MANUAL,
-    PDF
+    PDF,
+    EMAIL
 }

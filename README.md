@@ -26,6 +26,8 @@ La IA está detrás de una abstracción: `classify` y `suggest-reply` **no modif
 
 La importación desde PDF (`POST /api/tickets/import`) extrae texto con PDFBox y sugiere campos con heurísticas deterministas, pero **no crea el ticket**: la SPA muestra un preview editable y confirma con `POST /api/tickets`, marcando `source: 'PDF'`. El archivo original no se persiste y los PDFs escaneados (imágenes) requieren OCR, que no está incluido.
 
+La importación desde correo (`POST /api/tickets/import-email`) acepta archivos `.eml`, extrae asunto, remitente, fecha y cuerpo (texto plano o HTML convertido con jsoup), e ignora los adjuntos. Tampoco crea el ticket: confirma con `source: 'EMAIL'`. No hay IMAP ni soporte para `.msg` de Outlook.
+
 ## Usuarios demo
 
 Creados por la migración `V2__seed_demo_users.sql`:
@@ -47,6 +49,7 @@ Password para todos: `demo1234`.
 | GET | `/api/tickets` | autenticado (filtrado por usuario/rol) |
 | POST | `/api/tickets` | autenticado |
 | POST | `/api/tickets/import` (multipart, campo `file`, PDF ≤ 5 MB) | autenticado |
+| POST | `/api/tickets/import-email` (multipart, campo `file`, `.eml` ≤ 5 MB) | autenticado |
 | GET / PATCH / DELETE | `/api/tickets/{id}` | autenticado / según rol |
 | PUT | `/api/tickets/{id}/assignee` | agente/admin |
 | GET / POST | `/api/tickets/{id}/comments` | autenticado (comentario interno: agente/admin) |
@@ -99,7 +102,7 @@ docker run --env-file .env -p 8080:8080 ticketdesk-ai
 4. En la pestaña **IA**, usar `Clasificar`, `Resumir` y `Sugerir respuesta` (con `MockProvider`).
 5. En **Historial** se ven `CREATED`/`ASSIGNED`; en **Duplicados**, tickets similares.
 6. Un cliente que intente abrir `/agent` es redirigido a `/tickets`.
-7. En el frontend, **Importar PDF** sube un archivo, muestra el preview editable y crea el ticket con `source: 'PDF'`.
+7. En el frontend, **Importar** permite elegir PDF o correo `.eml`, muestra el preview editable y crea el ticket con `source: 'PDF'` o `'EMAIL'`.
 
 ## Troubleshooting
 
