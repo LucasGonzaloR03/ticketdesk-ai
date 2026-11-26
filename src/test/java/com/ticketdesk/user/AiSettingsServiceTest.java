@@ -89,7 +89,7 @@ class AiSettingsServiceTest {
     }
 
     @Test
-    void borrarLimpiaLaClavePeroConservaProveedor() {
+    void borrarRestableceConfiguracionPorDefecto() {
         UserAiSettings existente = new UserAiSettings();
         existente.setUserId(5L);
         existente.setProvider("OPENAI");
@@ -101,11 +101,11 @@ class AiSettingsServiceTest {
 
         service.delete(usuario);
 
+        assertNull(existente.getProvider());
+        assertNull(existente.getModel());
         assertNull(existente.getEncryptedKey());
         assertNull(existente.getIv());
         assertNull(existente.getKeyHint());
-        assertEquals("OPENAI", existente.getProvider());
-        assertEquals("gpt-4o-mini", existente.getModel());
     }
 
     @Test

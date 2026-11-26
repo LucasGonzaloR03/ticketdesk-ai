@@ -51,6 +51,8 @@ public class AiSettingsService {
 
     public void delete(User user) {
         settings.findById(user.getId()).ifPresent(config -> {
+            config.setProvider(null);
+            config.setModel(null);
             config.setEncryptedKey(null);
             config.setIv(null);
             config.setKeyHint(null);
