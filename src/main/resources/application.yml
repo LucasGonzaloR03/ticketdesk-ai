@@ -21,6 +21,8 @@ jwt:
 app:
   crypto:
     master-key: ${MASTER_KEY}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
 
 management:
   endpoints:
